@@ -1,0 +1,50 @@
+services:
+  vpn:
+    build:
+      context: ./vpn-wg
+      dockerfile: Dockerfile
+    image: docker-wg-vpn:latest
+    container_name: wg-vpn-sidecar
+    hostname: isolated-app
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    sysctls:
+      - net.ipv4.conf.all.src_valid_mark=1
+      - net.ipv6.conf.all.disable_ipv6=1
+      - net.ipv6.conf.default.disable_ipv6=1
+    environment:
+      - VPS_IP=<VPS_IP>
+      - VPS_WG_PORT=51820
+      - WG_DNS=10.66.66.1
+      - LOCAL_ALLOWED_PORTS=6080
+      - WG_CONFIG_PATH=/run/wg/wg0.conf
+    volumes:
+      - ./secrets/wg0.conf:/run/wg/wg0.conf:ro
+    ports:
+      - "127.0.0.1:6080:6080"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/healthcheck.sh"]
+      interval: 15s
+      timeout: 8s
+      retries: 5
+      start_period: 15s
+
+  app:
+    image: <APP_IMAGE>
+    container_name: <APP_CONTAINER>
+    restart: unless-stopped
+    network_mode: "service:vpn"
+    depends_on:
+      vpn:
+        condition: service_healthy
+    cap_add:
+      - NET_RAW # Keep NET_ADMIN ONLY on vpn so root inside app cannot disable kill switch
+    volumes:
+      - app_data:/data
+    environment:
+      - DISPLAY=:0
+
+volumes:
+  app_data:
+    name: app_data

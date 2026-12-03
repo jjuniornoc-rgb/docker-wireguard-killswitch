@@ -1,0 +1,18 @@
+FROM alpine:3.22
+
+RUN apk add --no-cache \
+      wireguard-tools \
+      iptables \
+      ip6tables \
+      iproute2 \
+      bash \
+      curl
+
+COPY entrypoint.sh /entrypoint.sh
+COPY healthcheck.sh /usr/local/bin/healthcheck.sh
+RUN sed -i 's#cmd sysctl -q net\.ipv4\.conf\.all\.src_valid_mark=1#{ [[ $(sysctl -n net.ipv4.conf.all.src_valid_mark) == 1 ]] || cmd sysctl -q net.ipv4.conf.all.src_valid_mark=1; }#' /usr/bin/wg-quick \
+    && grep -n 'src_valid_mark' /usr/bin/wg-quick \
+    && sed -i 's/\r$//' /entrypoint.sh /usr/local/bin/healthcheck.sh \
+    && chmod +x /entrypoint.sh /usr/local/bin/healthcheck.sh
+
+ENTRYPOINT ["/entrypoint.sh"]
